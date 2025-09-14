@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architectural Floorplan Guessing Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: Monaco, 'Lucida Console', monospace;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            cursor: crosshair;
+        }
+        
+        .header {
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 20px;
+            z-index: 20;
+            position: fixed;
+        }
+        
+        .button {
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: crosshair;
+            font-size: 32px;
+            transition: all 0.3s ease;
+            opacity: 0.7;
+            font-family: Monaco, 'Lucida Console', monospace;
+        }
+        
+        .button:hover {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .image-section {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            min-height: 0;
+        }
+        
+        .image-wrapper {
+            position: relative;
+            transform: scale(1);
+            transform-origin: center center;
+            transition: transform 0.1s ease;
+            will-change: transform;
+            max-width: 90%;
+            max-height: 80vh;
+            cursor: crosshair;
+        }
+        
+        .floorplan-image {
+            display: block;
+            max-width: 100%;
+            max-height: 80vh;
+            user-select: none;
+            -webkit-user-drag: none;
+            -khtml-user-drag: none;
+            -moz-user-drag: none;
+            -o-user-drag: none;
+            cursor: crosshair;
+        }
+        
+        .input-section {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px 0;
+            position: relative;
+            z-index: 30;
+            flex-shrink: 0;
+            /* Removed background-color to make it transparent */
+        }
+        
+        .input-container {
+            width: 45vw;
+        }
+        
+        .input-line {
+            width: 100%;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.7);
+            margin-top: 5px;
+        }
+        
+        .guess-input {
+            background: transparent;
+            border: none;
+            color: white;
+            width: 100%;
+            padding: 5px 0;
+            text-align: left;
+            font-size: 28px;
+            outline: none;
+            caret-color: white;
+            font-family: Monaco, 'Lucida Console', monospace;
+            cursor: text;
+        }
+        
+        .guess-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .history-panel {
+            position: absolute;
+            top: 140px;
+            left: 30px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            max-width: 300px;
+            display: none;
+            z-index: 100;
+            font-family: Monaco, 'Lucida Console', monospace;
+            cursor: crosshair;
+        }
+        
+        .history-item {
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .score-item {
+            margin-top: 15px;
+            font-size: 14px;
+            font-family: Monaco, 'Lucida Console', monospace;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 24px;
+            color: #fff;
+            z-index: 10;
+            font-family: Monaco, 'Lucida Console', monospace;
+            cursor: crosshair;
+        }
+        
+        .error {
+            color: #f44336;
+            text-align: center;
+            padding: 20px;
+            font-family: Monaco, 'Lucida Console', monospace;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading">Loading game data...</div>
+    
+    <div id="gameContent" style="display: none;">
+        <div class="header">
+            <div class="button" id="randomButton" title="New random image">r</div>
+            <div class="button" id="historyButton" title="Show history">h</div>
+        </div>
+        
+        <div class="history-panel" id="historyPanel">
+            <div id="historyList"></div>
+            <div id="scoreDisplay" class="score-item"></div>
+        </div>
+        
+        <div class="main-content">
+            <div class="image-section" id="imageSection">
+                <div class="image-wrapper" id="imageWrapper">
+                    <img id="floorplanImage" class="floorplan-image" src="" alt="Architectural floorplan">
+                </div>
+            </div>
+            
+            <div class="input-section">
+                <div class="input-container">
+                    <input type="text" class="guess-input" id="guessInput" placeholder="est..." autocomplete="off">
+                    <div class="input-line"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let architecturalData = [];
+        let currentIndex = -1;
+        let score = 0;
+        let totalShown = 0;
+        let history = [];
+        let usedIndices = new Set(); // Track which images have been shown
+        const imageBasePath = "images/"; // Path to your images folder
+        
+        // Zoom and pan state
+        let scale = 1;
+        let posX = 0;
+        let posY = 0;
+        let isDragging = false;
+        let startX, startY;
+        let initialTouchDistance = null;
+        
+        // DOM elements
+        const loadingElement = document.getElementById('loading');
+        const gameContent = document.getElementById('gameContent');
+        const imageSection = document.getElementById('imageSection');
+        const imageWrapper = document.getElementById('imageWrapper');
+        const floorplanImage = document.getElementById('floorplanImage');
+        const guessInput = document.getElementById('guessInput');
+        const randomButton = document.getElementById('randomButton');
+        const historyButton = document.getElementById('historyButton');
+        const historyPanel = document.getElementById('historyPanel');
+        const historyList = document.getElementById('historyList');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+
+        // Load external JSON data
+        async function loadGameData() {
+            try {
+                const response = await fetch('data.json');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                
+                architecturalData = await response.json();
+                
+                // Hide loading, show game content
+                loadingElement.style.display = 'none';
+                gameContent.style.display = 'block';
+                
+                // Initialize the game
+                initGame();
+            } catch (error) {
+                console.error('Error loading game data:', error);
+                loadingElement.innerHTML = `
+                    <div class="error">
+                        <p>Failed to load game data.</p>
+                        <p>Please make sure the 'data.json' file exists.</p>
+                        <p>Error: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Initialize the game
+        function initGame() {
+            if (architecturalData.length === 0) {
+                return;
+            }
+            
+            loadRandomImage();
+            setupEventListeners();
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Input and game controls
+            guessInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    checkAnswer();
+                }
+            });
+            
+            // Fixed button event listeners
+            randomButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                loadRandomImage();
+            });
+            
+            historyButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (historyPanel.style.display === 'block') {
+                    historyPanel.style.display = 'none';
+                } else {
+                    updateHistoryPanel();
+                    historyPanel.style.display = 'block';
+                }
+            });
+            
+            // Close history panel when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!historyPanel.contains(e.target) && e.target !== historyButton) {
+                    historyPanel.style.display = 'none';
+                }
+            });
+            
+            // Mouse wheel zoom
+            imageSection.addEventListener('wheel', handleWheel, { passive: false });
+            
+            // Mouse drag to pan
+            imageSection.addEventListener('mousedown', startDrag);
+            document.addEventListener('mousemove', drag);
+            document.addEventListener('mouseup', endDrag);
+            
+            // Touch events for mobile
+            imageSection.addEventListener('touchstart', handleTouchStart, { passive: false });
+            imageSection.addEventListener('touchmove', handleTouchMove, { passive: false });
+            imageSection.addEventListener('touchend', handleTouchEnd);
+            
+            // Prevent default drag behavior to avoid ghost images
+            imageSection.addEventListener('dragstart', function(e) {
+                e.preventDefault();
+                return false;
+            });
+            
+            floorplanImage.addEventListener('dragstart', function(e) {
+                e.preventDefault();
+                return false;
+            });
+        }
+        
+        // Zoom function
+        function zoom(amount) {
+            scale += amount;
+            scale = Math.max(0.5, Math.min(scale, 5)); // Limit zoom level
+            updateTransform();
+        }
+        
+        // Update CSS transform
+        function updateTransform() {
+            imageWrapper.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+        }
+        
+        // Handle mouse wheel for zoom
+        function handleWheel(e) {
+            e.preventDefault();
+            const delta = -Math.sign(e.deltaY) * 0.2;
+            zoom(delta);
+        }
+        
+        // Start dragging
+        function startDrag(e) {
+            // Only start dragging if clicking on the image container, not buttons
+            if (e.target.closest('.button')) return;
+            
+            isDragging = true;
+            startX = e.clientX - posX;
+            startY = e.clientY - posY;
+            
+            // Prevent default to avoid any browser drag behavior
+            e.preventDefault();
+            return false;
+        }
+        
+        // Dragging
+        function drag(e) {
+            if (!isDragging) return;
+            posX = e.clientX - startX;
+            posY = e.clientY - startY;
+            updateTransform();
+            
+            // Prevent default to avoid any browser drag behavior
+            e.preventDefault();
+            return false;
+        }
+        
+        // End dragging
+        function endDrag() {
+            isDragging = false;
+        }
+        
+        // Touch start handler
+        function handleTouchStart(e) {
+            // Don't handle touch if it's on a button
+            if (e.target.closest('.button')) return;
+            
+            if (e.touches.length === 1) {
+                // Single touch for dragging
+                isDragging = true;
+                startX = e.touches[0].clientX - posX;
+                startY = e.touches[0].clientY - posY;
+            } else if (e.touches.length === 2) {
+                // Pinch to zoom
+                initialTouchDistance = getDistance(
+                    e.touches[0].clientX, e.touches[0].clientY,
+                    e.touches[1].clientX, e.touches[1].clientY
+                );
+            }
+            
+            // Prevent default to avoid any browser behavior
+            e.preventDefault();
+            return false;
+        }
+        
+        // Touch move handler
+        function handleTouchMove(e) {
+            if (e.touches.length === 1 && isDragging) {
+                // Single touch drag
+                posX = e.touches[0].clientX - startX;
+                posY = e.touches[0].clientY - startY;
+                updateTransform();
+            } else if (e.touches.length === 2 && initialTouchDistance !== null) {
+                // Pinch to zoom
+                const currentDistance = getDistance(
+                    e.touches[0].clientX, e.touches[0].clientY,
+                    e.touches[1].clientX, e.touches[1].clientY
+                );
+                
+                const zoomFactor = currentDistance / initialTouchDistance;
+                scale = Math.max(0.5, Math.min(scale * zoomFactor, 5));
+                initialTouchDistance = currentDistance;
+                updateTransform();
+            }
+            
+            // Prevent default to avoid any browser behavior
+            e.preventDefault();
+            return false;
+        }
+        
+        // Touch end handler
+        function handleTouchEnd(e) {
+            if (e.touches.length === 0) {
+                isDragging = false;
+                initialTouchDistance = null;
+            }
+        }
+        
+        // Calculate distance between two points
+        function getDistance(x1, y1, x2, y2) {
+            return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+        }
+
+        // Load a random image
+        function loadRandomImage() {
+            if (architecturalData.length === 0) return;
+            
+            // If all images have been shown, reset the used indices
+            if (usedIndices.size >= architecturalData.length) {
+                usedIndices.clear();
+            }
+            
+            // Get a random index that hasn't been used yet
+            let newIndex;
+            do {
+                newIndex = Math.floor(Math.random() * architecturalData.length);
+            } while (usedIndices.has(newIndex));
+            
+            // Mark this index as used
+            usedIndices.add(newIndex);
+            
+            currentIndex = newIndex;
+            const item = architecturalData[currentIndex];
+            
+            // Set the image source
+            floorplanImage.src = imageBasePath + item.file;
+            
+            // Reset view when new image loads
+            floorplanImage.onload = function() {
+                // Reset scale and position
+                posX = 0;
+                posY = 0;
+                scale = 1;
+                updateTransform();
+            };
+            
+            // Clear input
+            guessInput.value = '';
+            
+            // Increment total shown counter
+            totalShown++;
+            
+            // Focus on input
+            guessInput.focus();
+        }
+
+        // Check if the answer is correct
+        function checkAnswer() {
+            const userAnswer = guessInput.value.trim().toLowerCase();
+            if (!userAnswer) return;
+            
+            const item = architecturalData[currentIndex];
+            const allAnswers = [...item.project, ...item.architect].map(a => a.toLowerCase());
+            
+            // Check for fuzzy match
+            const isCorrect = allAnswers.some(answer => {
+                return fuzzyMatch(userAnswer, answer);
+            });
+            
+            if (isCorrect) {
+                score++;
+                
+                // Add to history (no limit)
+                history.unshift({
+                    project: item.project[0],
+                    architect: item.architect[0],
+                    file: item.file
+                });
+                
+                // Load next image after a short delay
+                setTimeout(loadRandomImage, 500);
+            } else {
+                // Clear the input after a short delay
+                setTimeout(() => {
+                    guessInput.value = '';
+                }, 500);
+            }
+        }
+
+        // Simple fuzzy matching function
+        function fuzzyMatch(input, answer) {
+            // Remove special characters and extra spaces
+            const cleanInput = input.replace(/[^\w\s]|_/g, "").replace(/\s+/g, " ").trim();
+            const cleanAnswer = answer.replace(/[^\w\s]|_/g, "").replace(/\s+/g, " ").trim();
+            
+            // Check if input is contained in answer or vice versa
+            return cleanAnswer.includes(cleanInput) || cleanInput.includes(cleanAnswer);
+        }
+
+        // Update the history panel
+        function updateHistoryPanel() {
+            historyList.innerHTML = '';
+            
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="history-item">No history yet</div>';
+                scoreDisplay.textContent = '';
+                return;
+            }
+            
+            history.forEach(item => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                historyItem.textContent = `${item.project} by ${item.architect}`;
+                historyList.appendChild(historyItem);
+            });
+            
+            // Update score display
+            scoreDisplay.textContent = `Score: ${score}/${totalShown}`;
+        }
+
+        // Start loading game data when the page loads
+        window.addEventListener('load', loadGameData);
+    </script>
+</body>
+</html>

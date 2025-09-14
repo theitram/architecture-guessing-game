@@ -1,0 +1,50 @@
+[
+    {
+      "file": "villa_savoye.png",
+      "project": ["Villa Savoye"],
+      "architect": ["Le Corbusier"]
+    },
+
+    {
+      "file": "bach.png",
+      "project": ["Bach", "Joan Sebastian Bach", "Johann Sebastian Bach"],
+      "architect": ["Coderch", "J. A. Coderch", "Manuel Valls", "Manuel Valls i Vergés", "M. Valls", "Valls", "José Antonio Coderch y de Sentmenat", "José Antonio Coderch"]
+    },
+
+    {
+      "file": "stone_house.png",
+      "project": ["Stone House", "017", "017 stone house", "casa de pedra"],
+      "architect": ["herzog i de Meuron", "Herzog de Meuron", "Herzog & de Meuron", "Jacques Herzog Pierre de Meuron", "Jacques Herzog", "Pierre de Meuron"]
+    },
+
+    {
+      "file": "hamar_museum.png",
+      "project": ["Hamar Museum", "Museu de Hamar", "Museu a Hamar", "Museo de Hamar"],
+      "architect": ["Sverre Fehn"]
+    },
+
+    {
+      "file": "casa_ugalde1.png",
+      "project": ["Casa Ugalde", "Ugalde", "Ugalde House"],
+      "architect": ["Coderch", "J. A. Coderch", "Manuel Valls", "Manuel Valls i Vergés", "M. Valls", "Valls", "José Antonio Coderch y de Sentmenat", "José Antonio Coderch"]
+    },
+
+    {
+      "file": "casa_ugalde.jpg",
+      "project": ["Casa Ugalde", "Ugalde", "Ugalde House"],
+      "architect": ["Coderch", "J. A. Coderch", "Manuel Valls", "Manuel Valls i Vergés", "M. Valls", "Valls", "José Antonio Coderch y de Sentmenat", "José Antonio Coderch"]
+    },
+
+    {
+      "file": "mozart_fortuny.png",
+      "project": ["Mozart Fortuny"],
+      "architect": ["Oscar Tusquets", "LLuis Clotet", "PER", "Clotet Tusquets", "Clotet", "Tusquets", "Oscar Tusquets y LLuis Clotet", "LLuis Clotet i Oscar Tusquets"]
+    },
+
+
+    {
+      "file": "barcelona_pavilion.png",
+      "project": ["Pavelló de Barcelona", "Pabellón de Barcelona", "Barcelona Pavilion"],
+      "architect": ["Mies van der Rohe", "Mies"]
+    }
+  ]
